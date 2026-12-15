@@ -1,0 +1,19 @@
+kind = "please-behave/rule"
+format = 2
+id = "plugin-manifests"
+version = "1.0"
+name = "Plugin manifests"
+description = "The marketplace and every plugin pass Claude Code's strict validation"
+run_at = ["pre-push"]
+
+[check]
+command = "python3 -B @rule/run.py"
+timeout_seconds = 120
+
+[check.trigger]
+changed_files = [
+  ".claude-plugin/**",
+  "plugins/**",
+  ".github/scripts/update_packages.py",
+  ".please/rules/checks/plugin-manifests/**",
+]

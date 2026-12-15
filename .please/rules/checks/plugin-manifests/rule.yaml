@@ -1,0 +1,21 @@
+purpose: Keep the marketplace and the plugins loadable by Claude Code.
+problem: >-
+  The manifests are generated from templates in the update script, so a change to a template
+  breaks every plugin at once, and Claude Code refuses or ignores invalid manifests.
+value: >-
+  A template change is checked before it is pushed instead of by users adding the marketplace.
+conditions:
+  - statement: The marketplace at the root and every folder below plugins/ are checked with claude plugin validate --strict.
+    rationale: It is Claude Code's own check, and --strict also fails on fields the runtime only tolerates.
+  - statement: A missing claude executable or an empty plugins folder is an ERROR.
+    rationale: A tooling problem is not a verdict about the manifests.
+success_criteria:
+  - Valid manifests are a PASS.
+  - Any validation failure is a FAIL naming the folder and the report.
+  - A missing tool or crash is an ERROR.
+out_of_scope:
+  - description: Whether the MCP server starts, which depends on the executable installed on the machine.
+limitations:
+  - Runs at pre-push only, because CI has no Claude Code installed.
+placement: >-
+  Local, because only this repository holds a plugin marketplace.

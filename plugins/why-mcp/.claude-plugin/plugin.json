@@ -1,0 +1,16 @@
+{
+  "name": "why-mcp",
+  "version": "0.5.0",
+  "description": "Serves the Why of repositories to coding agents as a searchable graph",
+  "author": {
+    "name": "Why First"
+  },
+  "homepage": "https://github.com/why-first/why-mcp",
+  "repository": "https://github.com/why-first/packages",
+  "license": "Apache-2.0",
+  "mcpServers": {
+    "why": {
+      "command": "why-mcp"
+    }
+  }
+}

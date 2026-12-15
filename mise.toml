@@ -1,0 +1,29 @@
+include = [
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/repository-conventions/mise.toml?ref=61ffaea285ce43b885cc0dfbb5240303be6e5faf",
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/security/mise.toml?ref=e7a3bd9a7002e80d77d010813eceefe5a766979c",
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/open-source-software/mise.toml?ref=e7a3bd9a7002e80d77d010813eceefe5a766979c",
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/python/mise.toml?ref=e7a3bd9a7002e80d77d010813eceefe5a766979c",
+]
+
+[tools]
+"github:please-behave/cli" = "4.2.0"
+python = "3.15.3"
+
+[tasks.setup]
+description = "Prepare the repository for CI and offline Git hooks"
+run = "true"
+
+[tasks.format]
+description = "Format Python sources"
+run = "ruff format"
+
+[tasks.lint]
+description = "Format, then lint and type-check Python sources"
+run = [
+  "mise run format",
+  "git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
+  # basedpyright skips hidden directories such as .github below its project root, so the project lives in a
+  # temporary directory, as in the python-types Rule, and the tracked sources are passed explicitly.
+  '''dir=$(mktemp -d) && printf '{"extends": "%s/pyrightconfig.json", "executionEnvironments": [{"root": "%s"}]}' "$PWD" "$PWD" > "$dir/pyrightconfig.json" && git ls-files -z "*.py" | xargs -0 -r basedpyright --project "$dir" --warnings; status=$?; rm -rf "$dir"; exit $status''',
+]
+

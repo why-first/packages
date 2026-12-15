@@ -1,0 +1,54 @@
+kind = "please-behave/project"
+format = 2
+project = "Packages"
+max_display_files = 5
+
+[publish]
+run_at = ["pre-commit", "commit-msg", "pre-push"]
+
+[execution]
+fail_fast_terminate_running_instances = false
+
+[[imports]]
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "rulesets/repository-conventions"
+ref = "61ffaea285ce43b885cc0dfbb5240303be6e5faf"
+
+[imports.rule_parameters.agents-size]
+max_tokens = "1500"
+
+[imports.rule_parameters.commit-message]
+scopes_file = ".please/commit-scopes.txt"
+
+[[imports]]
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "rulesets/security"
+ref = "e7a3bd9a7002e80d77d010813eceefe5a766979c"
+
+[imports.rule_parameters.dependency-audit-workflow]
+dependencies = "none"
+
+[[imports]]
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "rulesets/open-source-software"
+ref = "e7a3bd9a7002e80d77d010813eceefe5a766979c"
+
+[imports.rule_parameters.license]
+target = "LICENSE"
+
+[[imports]]
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "rulesets/python"
+ref = "e7a3bd9a7002e80d77d010813eceefe5a766979c"
+
+[[adapter_imports]]
+id = "gemini-flash-lite"
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "adapters/gemini-flash-lite"
+ref = "e7a3bd9a7002e80d77d010813eceefe5a766979c"
+
+[[adapter_imports]]
+id = "gemini-flash"
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "adapters/gemini-flash"
+ref = "e7a3bd9a7002e80d77d010813eceefe5a766979c"

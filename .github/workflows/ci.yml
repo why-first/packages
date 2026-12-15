@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    permissions:
+      contents: read
+      id-token: write
+    uses: christianpflugradt/repository-catalog/.github/workflows/ci-check.yml@2e9e6dfd6dfc815d3c49064831a42ee8bdbf9a1c # updates/workflows/ci
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GATEWAY_URL: ${{ secrets.GATEWAY_URL }}
+
+  nix:
+    name: Nix packages
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, ubuntu-26.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Check the flake
+        run: nix flake check
+      - name: Build and run the packages
+        run: |
+          nix build .#why-mcp .#agent-feedback-mcp
+          ./result/bin/why-mcp --version
+          ./result-1/bin/agent-feedback-mcp --version

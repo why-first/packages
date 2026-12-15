@@ -1,0 +1,18 @@
+kind = "please-behave/rule"
+format = 2
+id = "python-tests"
+version = "1.0"
+name = "Python tests"
+description = "Unit tests of the workflow scripts pass"
+run_at = ["pre-push", "check"]
+
+[check]
+command = "python3 -B @rule/run.py"
+timeout_seconds = 300
+
+[check.trigger]
+changed_files = [
+  ".github/scripts/**",
+  "mise.toml",
+  ".please/rules/checks/python-tests/**",
+]

@@ -1,0 +1,16 @@
+{
+  "name": "agent-feedback-mcp",
+  "version": "0.6.1",
+  "description": "Lets coding agents report friction after each iteration",
+  "author": {
+    "name": "Why First"
+  },
+  "homepage": "https://github.com/why-first/agent-feedback-mcp",
+  "repository": "https://github.com/why-first/packages",
+  "license": "Apache-2.0",
+  "mcpServers": {
+    "agent-feedback": {
+      "command": "agent-feedback-mcp"
+    }
+  }
+}

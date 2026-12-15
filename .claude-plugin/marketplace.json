@@ -1,0 +1,21 @@
+{
+  "name": "why-first",
+  "owner": {
+    "name": "Why First"
+  },
+  "metadata": {
+    "description": "MCP servers and review skills of Why First"
+  },
+  "plugins": [
+    {
+      "name": "why-mcp",
+      "source": "./plugins/why-mcp",
+      "description": "Serves the Why of repositories to coding agents as a searchable graph"
+    },
+    {
+      "name": "agent-feedback-mcp",
+      "source": "./plugins/agent-feedback-mcp",
+      "description": "Lets coding agents report friction after each iteration"
+    }
+  ]
+}
