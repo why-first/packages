@@ -7,8 +7,9 @@
 - `plugins/<server>/bin/<server>` is the launcher the plugin starts: it downloads the release archive for the platform into the plugin's data folder, checks its checksum and starts it. A plugin change within one release gets a packaging revision (`0.5.0+1`), because Claude Code updates a plugin only when its version changes.
 - `flake.nix` reads `nix/<server>.json` for the version, description, example configuration and the hash per platform.
 - The daily `update-packages.yml` workflow writes the files for the latest releases, builds the packages and validates the plugins, commits to `main` and dispatches CI, because a push with the workflow token starts no workflow. A server whose release cannot be read keeps its files and fails the run. Renovate updates `flake.lock`.
+- The `registry` job of that workflow builds an MCP bundle per server from its plugin launcher with `.github/scripts/publish_registry.py`, attaches it to the release `<server>-v<server version>` of this repository and publishes its entry to the MCP Registry with the OIDC identity of the workflow. The bundle takes the version of the server without the packaging revision. A published bundle and registry entry never change: a later launcher change reaches the registry with the next server release, and a change to the entry (description, schema, URLs) fails the `registry` job until then, because `mcp-publisher publish --skip-existing` accepts only identical content.
 
 ## Validation
 
-- Test the script and the launcher with `python3 -B .github/scripts/test_update_packages.py`.
+- Test the scripts and the launcher with `python3 -B .github/scripts/test_update_packages.py` and `python3 -B .github/scripts/test_publish_registry.py`.
 - CI evaluates the flake for every system, builds and tests both packages on each platform and validates the plugins; the `plugin-manifests` Rule validates them at pre-push.

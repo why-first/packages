@@ -2,7 +2,7 @@
 
 [![build](https://github.com/why-first/packages/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/why-first/packages/actions/workflows/ci.yml) [![license](https://img.shields.io/badge/license-Apache%202.0-3949ab.svg)](LICENSE)
 
-The MCP servers of Why First, [Why MCP](https://github.com/why-first/why-mcp) and [Agent Feedback MCP](https://github.com/why-first/agent-feedback-mcp), as Claude Code plugins, Nix packages and MCP bundles for the MCP Registry. Pick one of the three, or the [Homebrew tap](https://github.com/why-first/homebrew-tap).
+The MCP servers of Why First, [Why MCP](https://github.com/why-first/why-mcp) and [Agent Feedback MCP](https://github.com/why-first/agent-feedback-mcp), as Claude Code plugins, MCP bundles and Nix packages, on macOS and Linux. With Homebrew, use the [tap](https://github.com/why-first/homebrew-tap). New releases arrive here usually within a day.
 
 ## Claude Code plugin
 
@@ -12,28 +12,32 @@ The MCP servers of Why First, [Why MCP](https://github.com/why-first/why-mcp) an
 /plugin install agent-feedback-mcp@why-first
 ```
 
-Nothing else to install: on its first start, the plugin downloads the server for your platform, macOS or Linux on ARM or Intel. It registers the server with Claude Code and adds the server's review skill. On NixOS, use the Nix package instead.
+The plugin registers the server with Claude Code and adds its review skill. On its first start and after each new server version, it downloads the server for your platform, macOS or Linux on ARM or Intel. On NixOS, use the Nix package instead.
 
-Claude Code does not update plugins from this marketplace on its own: turn on auto-update for `why-first` under `/plugin` → Marketplaces, or run `/plugin marketplace update why-first`.
+Claude Code does not update plugins from this marketplace on its own. Turn on auto-update for `why-first` under `/plugin` → Marketplaces, or update by hand and restart Claude Code:
+
+```bash
+claude plugin marketplace update why-first
+claude plugin update why-mcp@why-first
+claude plugin update agent-feedback-mcp@why-first
+```
 
 The plugin's tools are named `mcp__plugin_why-mcp_why__*` and `mcp__plugin_agent-feedback-mcp_agent-feedback__*`. Permission rules and hooks written for a server registered by hand do not match them.
 
-## MCP Registry
+## MCP bundle
 
-Both servers are listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.why-first/why-mcp` and `io.github.why-first/agent-feedback-mcp`. A client that installs from the registry, or opens MCP bundles (`.mcpb`), finds the server there. Each release of this repository carries the bundle of one server version, `why-mcp.mcpb` or `agent-feedback-mcp.mcpb`, which you can also download and open yourself.
-
-The bundle is the launcher of the plugin: on its first start it downloads the server for your platform, macOS or Linux on ARM or Intel, checks its checksum and keeps it in `~/.why-first/<server>/`. The bundle updates when you install its next version.
+Both servers are listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.why-first/why-mcp` and `io.github.why-first/agent-feedback-mcp`, as MCP bundles (`.mcpb`). You can also download a bundle from the [releases](https://github.com/why-first/packages/releases) and open it in a client that installs MCP bundles, such as Claude Desktop. On its first start, the bundle downloads the server for your platform, checks its checksum and keeps it in `~/.cache/why-first/<server>/`. To update, install the bundle of the next version.
 
 ## Nix
 
 On Apple Silicon Macs and on Linux:
 
 ```bash
-nix profile install github:why-first/packages#why-mcp
-nix profile install github:why-first/packages#agent-feedback-mcp
+nix profile add github:why-first/packages#why-mcp
+nix profile add github:why-first/packages#agent-feedback-mcp
 ```
 
-`nix profile upgrade --all` brings new releases. In a flake, for example with nix-darwin or Home Manager, add the input and its overlay, then use `pkgs.why-mcp` and `pkgs.agent-feedback-mcp`:
+`nix profile upgrade why-mcp agent-feedback-mcp` brings new releases. In a flake, for example with nix-darwin or Home Manager, add the input and its overlay, then use `pkgs.why-mcp` and `pkgs.agent-feedback-mcp`:
 
 ```nix
 inputs.why-first.url = "github:why-first/packages";
@@ -50,4 +54,4 @@ Configure each server, and with Nix also register it with your agent, as its ins
 
 ## Problems
 
-Report a problem with a server in its repository, and a problem with a plugin or a package [here](https://github.com/why-first/packages/issues).
+Report a problem with a server in its repository, and a problem with installing it [here](https://github.com/why-first/packages/issues).

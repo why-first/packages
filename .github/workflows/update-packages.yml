@@ -67,11 +67,11 @@ jobs:
 
   registry:
     # Runs after every update, also when nothing changed or a release could not be read, so that a failed
-    # publication is retried the next day. Both steps skip what already exists.
+    # publication is retried the next day. Existing releases are kept, and a registry version is skipped when its entry is identical.
     needs: update
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write # Releases of this repository hold the bundles.
       id-token: write # The registry accepts the identity of this workflow instead of a secret.
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main # The update job pushed after this run started.
+          ref: main # Not the commit that started the run: the update job may just have pushed to main.
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       - name: Download and verify mcp-publisher
         run: |
@@ -98,14 +98,18 @@ jobs:
             "$archive"
           tar xzf "$archive" mcp-publisher
       - name: Publish the bundles and the registry entries
+        # A published bundle never changes, so the bundle of an existing release replaces the built one and the
+        # entry carries its checksum. A release without the bundle, left by a failed upload, gets it now.
         run: |
           set -euo pipefail
           python3 .github/scripts/publish_registry.py dist | while read -r name tag; do
-            if ! gh release view "$tag" > /dev/null 2>&1; then
-              gh release create "$tag" "dist/$name/$name.mcpb" --title "$name ${tag#"$name"-v}" \
-                --notes "MCP bundle of $name for the MCP Registry. It downloads and verifies the server on first use."
-            fi
+            gh release view "$tag" > /dev/null 2>&1 < /dev/null || gh release create "$tag" --latest=false < /dev/null \
+              --title "$name ${tag#"$name"-v}" \
+              --notes "MCP bundle of $name for the MCP Registry. It downloads and verifies the server on first use."
+            gh release download "$tag" --pattern "$name.mcpb" --dir "dist/$name" --clobber < /dev/null \
+              || gh release upload "$tag" "dist/$name/$name.mcpb" < /dev/null
           done
+          python3 .github/scripts/publish_registry.py dist --keep > /dev/null
           ./mcp-publisher login github-oidc
           for entry in dist/*/server.json; do
             ./mcp-publisher publish --skip-existing "$entry"

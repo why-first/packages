@@ -1,9 +1,9 @@
 purpose: Make sure the unit tests of the workflow scripts pass.
 problem: >-
-  Without this check a broken update script goes unnoticed until the daily
+  Without this check a broken workflow script goes unnoticed until the daily
   workflow fails or writes wrong packages.
 value: >-
-  The update script and the plugin launcher it writes are tested before every push, without network access.
+  The workflow scripts and the plugin launcher are tested before every push, without network access.
 conditions:
   - statement: Every test_*.py file under .github/scripts is run as a script in its own Python interpreter.
     rationale: Each suite stays independent of the others.
