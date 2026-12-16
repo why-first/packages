@@ -64,3 +64,49 @@ jobs:
       - name: Fail when a release could not be read
         if: steps.update.outcome == 'failure'
         run: exit 1
+
+  registry:
+    # Runs after every update, also when nothing changed or a release could not be read, so that a failed
+    # publication is retried the next day. Both steps skip what already exists.
+    needs: update
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Releases of this repository hold the bundles.
+      id-token: write # The registry accepts the identity of this workflow instead of a secret.
+    env:
+      # renovate: datasource=github-releases depName=modelcontextprotocol/registry
+      MCP_PUBLISHER_VERSION: v1.8.34
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main # The update job pushed after this run started.
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Publish the bundles and the registry entries
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/publish_registry.py dist | while read -r name tag; do
+            if ! gh release view "$tag" > /dev/null 2>&1; then
+              gh release create "$tag" "dist/$name/$name.mcpb" --title "$name ${tag#"$name"-v}" \
+                --notes "MCP bundle of $name for the MCP Registry. It downloads and verifies the server on first use."
+            fi
+          done
+          ./mcp-publisher login github-oidc
+          for entry in dist/*/server.json; do
+            ./mcp-publisher publish --skip-existing "$entry"
+          done

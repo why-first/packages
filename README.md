@@ -2,7 +2,7 @@
 
 [![build](https://github.com/why-first/packages/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/why-first/packages/actions/workflows/ci.yml) [![license](https://img.shields.io/badge/license-Apache%202.0-3949ab.svg)](LICENSE)
 
-The MCP servers of Why First, [Why MCP](https://github.com/why-first/why-mcp) and [Agent Feedback MCP](https://github.com/why-first/agent-feedback-mcp), as Claude Code plugins and Nix packages. Pick one of the two, or the [Homebrew tap](https://github.com/why-first/homebrew-tap).
+The MCP servers of Why First, [Why MCP](https://github.com/why-first/why-mcp) and [Agent Feedback MCP](https://github.com/why-first/agent-feedback-mcp), as Claude Code plugins, Nix packages and MCP bundles for the MCP Registry. Pick one of the three, or the [Homebrew tap](https://github.com/why-first/homebrew-tap).
 
 ## Claude Code plugin
 
@@ -17,6 +17,12 @@ Nothing else to install: on its first start, the plugin downloads the server for
 Claude Code does not update plugins from this marketplace on its own: turn on auto-update for `why-first` under `/plugin` → Marketplaces, or run `/plugin marketplace update why-first`.
 
 The plugin's tools are named `mcp__plugin_why-mcp_why__*` and `mcp__plugin_agent-feedback-mcp_agent-feedback__*`. Permission rules and hooks written for a server registered by hand do not match them.
+
+## MCP Registry
+
+Both servers are listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.why-first/why-mcp` and `io.github.why-first/agent-feedback-mcp`. A client that installs from the registry, or opens MCP bundles (`.mcpb`), finds the server there. Each release of this repository carries the bundle of one server version, `why-mcp.mcpb` or `agent-feedback-mcp.mcpb`, which you can also download and open yourself.
+
+The bundle is the launcher of the plugin: on its first start it downloads the server for your platform, macOS or Linux on ARM or Intel, checks its checksum and keeps it in `~/.why-first/<server>/`. The bundle updates when you install its next version.
 
 ## Nix
 
