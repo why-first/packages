@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, ubuntu-26.04]
+        # The three platforms the flake offers.
+        runner: [macos-26, ubuntu-26.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -29,10 +30,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Check the flake
-        run: nix flake check
-      - name: Build and run the packages
+      - name: Evaluate the flake for every system
+        run: nix flake check --all-systems --no-build
+      - name: Build and test the packages
+        run: nix build .#why-mcp .#agent-feedback-mcp
+
+  plugins:
+    name: Claude Code plugins
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      # renovate: datasource=npm depName=@anthropic-ai/claude-code
+      CLAUDE_CODE_VERSION: 2.1.345
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate the marketplace and the plugins
         run: |
-          nix build .#why-mcp .#agent-feedback-mcp
-          ./result/bin/why-mcp --version
-          ./result-1/bin/agent-feedback-mcp --version
+          npm install --global "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          python3 -B .please/rules/checks/plugin-manifests/run.py

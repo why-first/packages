@@ -1,7 +1,7 @@
 kind = "please-behave/rule"
 format = 2
 id = "plugin-manifests"
-version = "1.0"
+version = "1.1"
 name = "Plugin manifests"
 description = "The marketplace and every plugin pass Claude Code's strict validation"
 run_at = ["pre-push"]

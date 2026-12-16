@@ -7,6 +7,8 @@ value: >-
 conditions:
   - statement: The marketplace at the root and every folder below plugins/ are checked with claude plugin validate --strict.
     rationale: It is Claude Code's own check, and --strict also fails on fields the runtime only tolerates.
+  - statement: The one accepted warning is that claude.ai refuses a plugin with a bin/ folder.
+    rationale: The marketplace is meant for Claude Code, which loads bin/, and the skills find the launcher there.
   - statement: A missing claude executable or an empty plugins folder is an ERROR.
     rationale: A tooling problem is not a verdict about the manifests.
 success_criteria:
@@ -14,8 +16,8 @@ success_criteria:
   - Any validation failure is a FAIL naming the folder and the report.
   - A missing tool or crash is an ERROR.
 out_of_scope:
-  - description: Whether the MCP server starts, which depends on the executable installed on the machine.
+  - description: Whether the launcher downloads and starts the server; the tests of the update script cover it.
 limitations:
-  - Runs at pre-push only, because CI has no Claude Code installed.
+  - Runs at pre-push with the claude on PATH; CI and the update workflow validate with a pinned Claude Code.
 placement: >-
   Local, because only this repository holds a plugin marketplace.

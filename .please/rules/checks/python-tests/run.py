@@ -2,7 +2,6 @@
 
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -15,13 +14,13 @@ def run_test(test: Path) -> subprocess.CompletedProcess[str]:
 def main() -> int:
     tests = sorted(Path(".github/scripts").rglob("test_*.py"))
     failed = False
-    with ThreadPoolExecutor() as executor:
-        for test, result in zip(tests, executor.map(run_test, tests), strict=True):
-            if result.stdout:
-                print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", file=sys.stderr)
-            if result.returncode != 0:
-                print(f"FAIL: {test}", file=sys.stderr)
-                failed = True
+    for test in tests:
+        result = run_test(test)
+        if result.stdout:
+            print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", file=sys.stderr)
+        if result.returncode != 0:
+            print(f"FAIL: {test}", file=sys.stderr)
+            failed = True
     return int(failed)
 
 

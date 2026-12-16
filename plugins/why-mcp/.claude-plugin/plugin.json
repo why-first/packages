@@ -1,16 +1,22 @@
 {
   "name": "why-mcp",
-  "version": "0.5.0",
-  "description": "Serves the Why of repositories to coding agents as a searchable graph",
+  "displayName": "Why MCP",
+  "version": "0.5.0+1",
+  "description": "MCP server exposing repository requirements and decisions to coding agents",
   "author": {
-    "name": "Why First"
+    "name": "Why First",
+    "url": "https://github.com/why-first"
   },
   "homepage": "https://github.com/why-first/why-mcp",
   "repository": "https://github.com/why-first/packages",
   "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "coding-agents"
+  ],
   "mcpServers": {
     "why": {
-      "command": "why-mcp"
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/why-mcp"
     }
   }
 }

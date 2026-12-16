@@ -12,43 +12,55 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   update:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
       actions: write
+    env:
+      # renovate: datasource=npm depName=@anthropic-ai/claude-code
+      CLAUDE_CODE_VERSION: 2.1.345
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Write the packages and plugins for the latest releases
         id: update
+        # A server whose release cannot be read fails this step after the others are written;
+        # the last step fails the run so that it shows.
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          changes=$(python3 .github/scripts/update_packages.py | paste -sd ',' - | sed 's/,/ and /g')
-          echo "changes=$changes" >> "$GITHUB_OUTPUT"
-      # Creates flake.lock when it is missing and leaves an existing one alone; Renovate updates it.
-      - name: Lock missing flake inputs
-        run: nix flake lock
+          status=0
+          subject=$(python3 .github/scripts/update_packages.py) || status=$?
+          echo "subject=$subject" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        if: steps.update.outputs.subject != ''
+      - name: Build and test the packages and validate the plugins before publishing them
+        if: steps.update.outputs.subject != ''
+        run: |
+          nix build .#why-mcp .#agent-feedback-mcp
+          npm install --global "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          python3 -B .please/rules/checks/plugin-manifests/run.py
       - name: Commit, push and start CI
+        if: steps.update.outputs.subject != ''
         env:
-          CHANGES: ${{ steps.update.outputs.changes }}
+          SUBJECT: ${{ steps.update.outputs.subject }}
           GH_TOKEN: ${{ github.token }}
         # A push with the workflow token starts no workflow, so CI is dispatched explicitly.
         run: |
-          git add .claude-plugin nix plugins flake.lock
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          if [ -n "$CHANGES" ]; then
-            message="chore: update $CHANGES"
-          else
-            message="chore(nix): lock the flake inputs"
-          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "$message"
+          git add .claude-plugin nix plugins
+          git commit -m "$SUBJECT"
           git push
           gh workflow run ci.yml --ref main
+      - name: Fail when a release could not be read
+        if: steps.update.outcome == 'failure'
+        run: exit 1

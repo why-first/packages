@@ -1,13 +1,16 @@
 """Point the Nix packages and Claude Code plugins at the latest published release of each server.
 
 The hashes come from the SHA256SUMS asset of the release, so no archive is downloaded. The skills of a
-plugin are copied from the release tag of its server. Prints "<server> to <version>" for every server
-whose files changed.
+plugin are copied from the release tag of its server. Prints the commit subject for what changed, or
+nothing. A server whose release cannot be read keeps its files, the others are still written, and the
+exit code is 1.
 """
 
 import base64
 import json
 import os
+import re
+import shutil
 import sys
 import urllib.request
 from collections.abc import Callable
@@ -19,24 +22,47 @@ if TYPE_CHECKING:
     from http.client import HTTPResponse
 
 OWNER = "why-first"
+MARKETPLACE = "why-first"
 CHECKSUM_FIELDS = 2  # A SHA256SUMS line is "<hex>  <file>".
-TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu")
+# The uname -s and -m patterns of each platform the servers publish an archive for.
+TARGETS = {
+    "aarch64-apple-darwin": "Darwin-arm64",
+    "x86_64-apple-darwin": "Darwin-x86_64",
+    "aarch64-unknown-linux-gnu": "Linux-aarch64 | Linux-arm64",
+    "x86_64-unknown-linux-gnu": "Linux-x86_64",
+}
+# Nixpkgs no longer evaluates for Intel Macs, so the flake leaves them to the plugin and Homebrew.
+NIX_TARGETS = ("aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu")
 
 
 @dataclass(frozen=True)
 class Server:
     name: str
+    display_name: str
     mcp_name: str
     description: str
+    example_config: str
+    home_variable: str
     skills: tuple[str, ...]
 
 
 SERVERS = (
-    Server("why-mcp", "why", "Serves the Why of repositories to coding agents as a searchable graph", ("why-feedback-review",)),
+    Server(
+        "why-mcp",
+        "Why MCP",
+        "why",
+        "MCP server exposing repository requirements and decisions to coding agents",
+        "why.example.yaml",
+        "WHY_MCP_HOME",
+        ("why-feedback-review",),
+    ),
     Server(
         "agent-feedback-mcp",
+        "Agent Feedback MCP",
         "agent-feedback",
-        "Lets coding agents report friction after each iteration",
+        "MCP server collecting friction reports from coding agents",
+        "feedback.example.yaml",
+        "AGENT_FEEDBACK_MCP_HOME",
         ("agent-feedback-review",),
     ),
 )
@@ -44,10 +70,17 @@ SERVERS = (
 Fetch = Callable[[str], bytes]
 
 
+@dataclass(frozen=True)
+class Release:
+    version: str
+    checksums: dict[str, str]  # Hex digest per target.
+    skills: dict[str, bytes]  # Content per path below skills/.
+
+
 def github_get(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
     token = os.environ.get("GITHUB_TOKEN")
-    if token:
+    if token and url.startswith("https://api.github.com/"):
         request.add_header("Authorization", f"Bearer {token}")
     with cast("HTTPResponse", urllib.request.urlopen(request, timeout=30)) as response:
         return response.read()
@@ -63,38 +96,146 @@ def parse_checksums(text: str) -> dict[str, str]:
     return checksums
 
 
-def nix_release(server: Server, tag: str, checksums: dict[str, str]) -> str:
-    hashes: dict[str, str] = {}
+def target_checksums(server: Server, version: str, checksums: dict[str, str]) -> dict[str, str]:
+    found: dict[str, str] = {}
     for target in TARGETS:
-        file = f"{server.name}-{tag}-{target}.tar.gz"
+        file = f"{server.name}-v{version}-{target}.tar.gz"
         if file not in checksums:
-            raise ValueError(f"{server.name} {tag}: SHA256SUMS lists no {file}")
-        hashes[target] = "sha256-" + base64.b64encode(bytes.fromhex(checksums[file])).decode()
-    return json.dumps({"version": tag.removeprefix("v"), "hashes": hashes}, indent=2) + "\n"
+            raise ValueError(f"{server.name} v{version}: SHA256SUMS lists no {file}")
+        found[target] = checksums[file]
+    return found
+
+
+def nix_release(server: Server, release: Release) -> str:
+    hashes = {target: "sha256-" + base64.b64encode(bytes.fromhex(release.checksums[target])).decode() for target in NIX_TARGETS}
+    data = {
+        "version": release.version,
+        "description": server.description,
+        "exampleConfig": server.example_config,
+        "homeVariable": server.home_variable,
+        "hashes": hashes,
+    }
+    return json.dumps(data, indent=2) + "\n"
+
+
+def launcher(server: Server, release: Release, base_url: str | None = None) -> str:
+    base = base_url or f"https://github.com/{OWNER}/{server.name}/releases/download/v{release.version}"
+    cases = "\n".join(f"{pattern}) target={target} sha256={release.checksums[target]} ;;" for target, pattern in TARGETS.items())
+    data_id = re.sub(r"[^A-Za-z0-9_-]", "-", f"{server.name}@{MARKETPLACE}")
+    return f"""#!/bin/sh
+# Generated by .github/scripts/update_packages.py. Starts {server.name} {release.version} and downloads it on first use.
+set -eu
+
+name={server.name}
+version={release.version}
+case "$(uname -s)-$(uname -m)" in
+{cases}
+*)
+  echo "$name: no release for $(uname -s) $(uname -m)" >&2
+  exit 1
+  ;;
+esac
+
+# Commands of the Bash tool do not receive CLAUDE_PLUGIN_DATA, so the launcher derives the same folder.
+data=${{CLAUDE_PLUGIN_DATA:-${{CLAUDE_CONFIG_DIR:-$HOME/.claude}}/plugins/data/{data_id}}}
+executable=$data/$version/$name
+
+if [ ! -x "$executable" ]; then
+  mkdir -p "$data/$version"
+  work=$(mktemp -d "$data/.download.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  echo "$name: downloading $version for $target" >&2
+  curl -fsSL "{base}/$name-v$version-$target.tar.gz" -o "$work/archive.tar.gz"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual=$(sha256sum "$work/archive.tar.gz")
+  else
+    actual=$(shasum -a 256 "$work/archive.tar.gz")
+  fi
+  if [ "${{actual%% *}}" != "$sha256" ]; then
+    echo "$name: the download does not match its checksum" >&2
+    exit 1
+  fi
+  tar -xzf "$work/archive.tar.gz" -C "$work"
+  # Renaming a file is atomic, so a parallel session never starts a half-written executable.
+  mv "$work/$name-v$version-$target/$name" "$executable"
+  rm -rf "$work"
+  trap - EXIT
+  for old in "$data"/*/; do
+    if [ "$old" != "$data/$version/" ]; then
+      rm -rf "$old"
+    fi
+  done
+fi
+
+exec "$executable" "$@"
+"""
 
 
 def plugin_manifest(server: Server, version: str) -> str:
     manifest = {
         "name": server.name,
+        "displayName": server.display_name,
         "version": version,
         "description": server.description,
-        "author": {"name": "Why First"},
+        "author": {"name": "Why First", "url": f"https://github.com/{OWNER}"},
         "homepage": f"https://github.com/{OWNER}/{server.name}",
         "repository": f"https://github.com/{OWNER}/packages",
         "license": "Apache-2.0",
-        "mcpServers": {server.mcp_name: {"command": server.name}},
+        "keywords": ["mcp", "coding-agents"],
+        "mcpServers": {server.mcp_name: {"command": f"${{CLAUDE_PLUGIN_ROOT}}/bin/{server.name}"}},
     }
     return json.dumps(manifest, indent=2) + "\n"
 
 
 def marketplace() -> str:
     catalog = {
-        "name": OWNER,
-        "owner": {"name": "Why First"},
-        "metadata": {"description": "MCP servers and review skills of Why First"},
-        "plugins": [{"name": server.name, "source": f"./plugins/{server.name}", "description": server.description} for server in SERVERS],
+        "name": MARKETPLACE,
+        "description": "MCP servers of Why First, with their review skills",
+        "owner": {"name": "Why First", "url": f"https://github.com/{OWNER}"},
+        "plugins": [
+            {
+                "name": server.name,
+                "displayName": server.display_name,
+                "source": f"./plugins/{server.name}",
+                "description": server.description,
+            }
+            for server in SERVERS
+        ],
     }
     return json.dumps(catalog, indent=2) + "\n"
+
+
+def plugin_files(server: Server, release: Release, version: str) -> dict[Path, bytes]:
+    files = {
+        Path(".claude-plugin/plugin.json"): plugin_manifest(server, version).encode(),
+        Path("bin") / server.name: launcher(server, release).encode(),
+    }
+    for path, content in release.skills.items():
+        files[Path("skills") / path] = content
+    return files
+
+
+def read_tree(folder: Path) -> dict[Path, bytes]:
+    if not folder.is_dir():
+        return {}
+    return {path.relative_to(folder): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def plugin_version(server: Server, release: Release, folder: Path) -> str:
+    """Return the release version, with a packaging revision when the plugin changes within the same release.
+
+    Claude Code updates an installed plugin only when its version string changes.
+    """
+    manifest = folder / ".claude-plugin" / "plugin.json"
+    if not manifest.exists():
+        return release.version
+    current = str(cast("dict[str, object]", json.loads(manifest.read_text(encoding="utf-8")))["version"])
+    base, _, revision = current.partition("+")
+    if base != release.version:
+        return release.version
+    if read_tree(folder) == plugin_files(server, release, current):
+        return current
+    return f"{base}+{int(revision or 0) + 1}"
 
 
 def latest_tag(server: Server, fetch: Fetch) -> str:
@@ -115,46 +256,85 @@ def skill_files(server: Server, tag: str, skill: str, fetch: Fetch) -> dict[str,
         if entry.get("type") != "file":
             raise ValueError(f"{server.name} {tag}: skills/{skill} holds a folder, which the copy does not support")
         name = str(entry["name"])
-        files[name] = fetch(f"https://raw.githubusercontent.com/{OWNER}/{server.name}/{tag}/skills/{skill}/{name}")
+        files[f"{skill}/{name}"] = fetch(f"https://raw.githubusercontent.com/{OWNER}/{server.name}/{tag}/skills/{skill}/{name}")
     return files
 
 
-def server_files(server: Server, tag: str, fetch: Fetch) -> dict[Path, bytes]:
-    checksums = parse_checksums(fetch(f"https://github.com/{OWNER}/{server.name}/releases/download/{tag}/SHA256SUMS").decode())
-    plugin = Path("plugins") / server.name
-    files = {
-        Path("nix") / f"{server.name}.json": nix_release(server, tag, checksums).encode(),
-        plugin / ".claude-plugin" / "plugin.json": plugin_manifest(server, tag.removeprefix("v")).encode(),
-    }
+def fetch_release(server: Server, fetch: Fetch) -> Release:
+    tag = latest_tag(server, fetch)
+    version = tag.removeprefix("v")
+    sums = parse_checksums(fetch(f"https://github.com/{OWNER}/{server.name}/releases/download/{tag}/SHA256SUMS").decode())
+    checksums = target_checksums(server, version, sums)
+    skills: dict[str, bytes] = {}
     for skill in server.skills:
-        for name, content in skill_files(server, tag, skill, fetch).items():
-            files[plugin / "skills" / skill / name] = content
-    return files
+        skills.update(skill_files(server, tag, skill, fetch))
+    return Release(version, checksums, skills)
 
 
-def write_if_changed(path: Path, content: bytes) -> bool:
-    if path.exists() and path.read_bytes() == content:
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_bytes(content)
-    return True
+def write_tree(folder: Path, files: dict[Path, bytes]) -> None:
+    for path in set(read_tree(folder)) - set(files):
+        (folder / path).unlink()
+    for path, content in files.items():
+        target = folder / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _ = target.write_bytes(content)
+    for executable in (folder / "bin").iterdir():
+        executable.chmod(0o755)
+    for directory in sorted((path for path in folder.rglob("*") if path.is_dir()), reverse=True):
+        if not any(directory.iterdir()):
+            directory.rmdir()
 
 
-def update(root: Path, fetch: Fetch) -> list[str]:
-    _ = write_if_changed(root / ".claude-plugin" / "marketplace.json", marketplace().encode())
-    changed: list[str] = []
+def update_server(root: Path, server: Server, release: Release) -> str | None:
+    folder = root / "plugins" / server.name
+    nix = root / "nix" / f"{server.name}.json"
+    old = nix.read_text(encoding="utf-8") if nix.exists() else None
+    files = plugin_files(server, release, plugin_version(server, release, folder))
+    nix_content = nix_release(server, release)
+    if read_tree(folder) == files and old == nix_content:
+        return None
+    write_tree(folder, files)
+    nix.parent.mkdir(parents=True, exist_ok=True)
+    _ = nix.write_text(nix_content, encoding="utf-8")
+    old_version = cast("dict[str, object]", json.loads(old))["version"] if old else None
+    return f"regenerate {server.name}" if old_version == release.version else f"update {server.name} to {release.version}"
+
+
+def update(root: Path, fetch: Fetch) -> tuple[list[str], list[str]]:
+    """Return what changed and the errors of the servers that could not be updated."""
+    changes: list[str] = []
+    errors: list[str] = []
+    catalog = root / ".claude-plugin" / "marketplace.json"
+    if not catalog.exists() or catalog.read_text(encoding="utf-8") != marketplace():
+        catalog.parent.mkdir(parents=True, exist_ok=True)
+        _ = catalog.write_text(marketplace(), encoding="utf-8")
+        changes.append("regenerate the marketplace")
     for server in SERVERS:
-        tag = latest_tag(server, fetch)
-        written = [write_if_changed(root / path, content) for path, content in server_files(server, tag, fetch).items()]
-        if any(written):
-            changed.append(f"{server.name} to {tag.removeprefix('v')}")
-    return changed
+        try:
+            release = fetch_release(server, fetch)
+        except (OSError, ValueError, TypeError) as error:
+            errors.append(f"{server.name}: {error}")
+            continue
+        change = update_server(root, server, release)
+        if change:
+            changes.append(change)
+    known = {server.name for server in SERVERS}
+    plugins = root / "plugins"
+    for folder in sorted(plugins.iterdir()) if plugins.is_dir() else []:
+        if folder.name not in known:
+            shutil.rmtree(folder)
+            (root / "nix" / f"{folder.name}.json").unlink(missing_ok=True)
+            changes.append(f"remove {folder.name}")
+    return changes, errors
 
 
 def main() -> int:
-    for change in update(Path(), github_get):
-        print(change)
-    return 0
+    changes, errors = update(Path(), github_get)
+    if changes:
+        print(f"chore: {', '.join(changes)}")
+    for error in errors:
+        print(f"ERROR: {error}", file=sys.stderr)
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

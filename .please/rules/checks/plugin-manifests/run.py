@@ -1,9 +1,32 @@
-"""Validate the marketplace and every plugin with Claude Code, treating warnings as errors."""
+"""Validate the marketplace and every plugin with Claude Code, treating warnings as errors.
 
+One warning is accepted: claude.ai refuses plugins with a bin/ folder. This marketplace is added in
+Claude Code, which loads bin/, and the launcher must be there so that the skills find the server.
+"""
+
+import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
+
+ACCEPTED_WARNING_PATHS = {"bin"}
+
+
+def findings(report: dict[str, object]) -> list[str]:
+    sections = [cast("dict[str, object]", report["manifest"]), *cast("list[dict[str, object]]", report.get("contents", []))]
+    found: list[str] = []
+    for section in sections:
+        errors = cast("list[dict[str, object]]", section["errors"])
+        warnings = cast("list[dict[str, object]]", section["warnings"])
+        found.extend(f"error {error.get('path')}: {error.get('message')}" for error in errors)
+        found.extend(
+            f"warning {warning.get('path')}: {warning.get('message')}"
+            for warning in warnings
+            if warning.get("path") not in ACCEPTED_WARNING_PATHS
+        )
+    return found
 
 
 def main() -> int:
@@ -17,9 +40,12 @@ def main() -> int:
         return 2
     failed = False
     for target in [Path(), *plugins]:
-        result = subprocess.run([claude, "plugin", "validate", "--strict", str(target)], capture_output=True, text=True, check=False)
-        if result.returncode != 0:
-            print(f"FAIL: {target}\n{result.stdout}{result.stderr}")
+        result = subprocess.run(
+            [claude, "plugin", "validate", "--strict", "--json", str(target)], capture_output=True, text=True, check=False
+        )
+        problems = findings(cast("dict[str, object]", json.loads(result.stdout)))
+        if problems:
+            print(f"FAIL: {target}", *problems, sep="\n  ")
             failed = True
     return int(failed)
 

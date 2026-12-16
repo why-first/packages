@@ -1,21 +1,22 @@
 {
   "name": "why-first",
+  "description": "MCP servers of Why First, with their review skills",
   "owner": {
-    "name": "Why First"
-  },
-  "metadata": {
-    "description": "MCP servers and review skills of Why First"
+    "name": "Why First",
+    "url": "https://github.com/why-first"
   },
   "plugins": [
     {
       "name": "why-mcp",
+      "displayName": "Why MCP",
       "source": "./plugins/why-mcp",
-      "description": "Serves the Why of repositories to coding agents as a searchable graph"
+      "description": "MCP server exposing repository requirements and decisions to coding agents"
     },
     {
       "name": "agent-feedback-mcp",
+      "displayName": "Agent Feedback MCP",
       "source": "./plugins/agent-feedback-mcp",
-      "description": "Lets coding agents report friction after each iteration"
+      "description": "MCP server collecting friction reports from coding agents"
     }
   ]
 }

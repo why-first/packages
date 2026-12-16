@@ -9,8 +9,8 @@ ignore = [
   "INP001",  # Workflow scripts and the local Rule are standalone scripts, not importable packages.
   "CPY001",  # Personal projects carry their license in LICENSE, not in file headers.
   "T201",    # Scripts and the local Rule report their result on stdout by design.
-  "S603",    # Scripts invoke git and other tools with controlled arguments on purpose.
-  "S607",    # Scripts resolve git and other trusted tools from PATH on purpose.
+  "S603",    # The tests and local Rules invoke sh, claude and Python with controlled arguments on purpose.
+  "S607",    # The local Rules resolve claude from PATH on purpose.
   "PT009",   # Tests use unittest assertions; converting them to bare asserts adds churn without value.
   "PT027",   # Tests use unittest's assertRaises; the repository declares no pytest dependency.
   "TRY003",  # Failure messages are written where the failure occurs; exception subclasses per message add no value.
