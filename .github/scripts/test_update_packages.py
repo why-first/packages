@@ -73,7 +73,7 @@ class NixReleaseTest(unittest.TestCase):
     def test_refuses_a_release_without_an_archive_for_a_platform(self) -> None:
         server = subject.SERVERS[0]
         incomplete = subject.parse_checksums(sums(server.name, "v1.2.3"))
-        _ = incomplete.pop(f"{server.name}-v1.2.3-x86_64-unknown-linux-gnu.tar.gz")
+        _ = incomplete.pop(f"{server.name}-v1.2.3-x86_64-unknown-linux-musl.tar.gz")
         with self.assertRaises(ValueError):
             _ = subject.target_checksums(server, "1.2.3", incomplete)
 

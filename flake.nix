@@ -9,8 +9,8 @@
       # Nixpkgs no longer evaluates for Intel Macs; they use the Claude Code plugin or Homebrew.
       targets = {
         aarch64-darwin = "aarch64-apple-darwin";
-        aarch64-linux = "aarch64-unknown-linux-gnu";
-        x86_64-linux = "x86_64-unknown-linux-gnu";
+        aarch64-linux = "aarch64-unknown-linux-musl";
+        x86_64-linux = "x86_64-unknown-linux-musl";
       };
       names = [
         "why-mcp"
@@ -30,7 +30,7 @@
         };
       };
 
-      # The release archives are prebuilt; on Linux they are patched to find the C library in the Nix store.
+      # The release archives are prebuilt and statically linked on Linux, so they need no patching.
       server =
         pkgs: name:
         let
@@ -46,9 +46,6 @@
             hash = release.hashes.${target};
           };
 
-          nativeBuildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.autoPatchelfHook ];
-          buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.stdenv.cc.cc.lib ];
-
           dontConfigure = true;
           dontBuild = true;
 
@@ -56,6 +53,7 @@
             runHook preInstall
             install -Dm755 ${name} $out/bin/${name}
             install -Dm644 ${release.exampleConfig} $out/share/${name}/${release.exampleConfig}
+            cp -r skills $out/share/${name}/skills
             runHook postInstall
           '';
 

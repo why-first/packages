@@ -28,11 +28,11 @@ CHECKSUM_FIELDS = 2  # A SHA256SUMS line is "<hex>  <file>".
 TARGETS = {
     "aarch64-apple-darwin": "Darwin-arm64",
     "x86_64-apple-darwin": "Darwin-x86_64",
-    "aarch64-unknown-linux-gnu": "Linux-aarch64 | Linux-arm64",
-    "x86_64-unknown-linux-gnu": "Linux-x86_64",
+    "aarch64-unknown-linux-musl": "Linux-aarch64 | Linux-arm64",
+    "x86_64-unknown-linux-musl": "Linux-x86_64",
 }
 # Nixpkgs no longer evaluates for Intel Macs, so the flake leaves them to the plugin and Homebrew.
-NIX_TARGETS = ("aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu")
+NIX_TARGETS = ("aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl")
 
 
 @dataclass(frozen=True)

@@ -1,11 +1,11 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP server exposing repository requirements and decisions to coding agents",
   "exampleConfig": "why.example.yaml",
   "homeVariable": "WHY_MCP_HOME",
   "hashes": {
-    "aarch64-apple-darwin": "sha256-VnqhEWBbbgyeKDt/kFV2iwVD2Hn8lUqQOzvycLTvI8M=",
-    "aarch64-unknown-linux-gnu": "sha256-7yNGvBn9u+21kc6EtdF6i/Ftvisa6HitZKD/l/prNn8=",
-    "x86_64-unknown-linux-gnu": "sha256-1c4xxjtlZJvUBZzYT27xIUWLnkqomB75ajyFKx/KHPM="
+    "aarch64-apple-darwin": "sha256-JJ/znC+EVSET2mysXWjX5RQ6Da3+/IRyy55BUZU1bzc=",
+    "aarch64-unknown-linux-musl": "sha256-ibeZvd64aeAZ/JQQpKjqKPuKUyUNcSO9YP/whyVJ6wE=",
+    "x86_64-unknown-linux-musl": "sha256-5EKQxm2TwSFM4NTeY9ld5iadbvgJgL1uVBjHG90MmCA="
   }
 }

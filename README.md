@@ -12,7 +12,7 @@ The MCP servers of Why First, [Why MCP](https://github.com/why-first/why-mcp) an
 /plugin install agent-feedback-mcp@why-first
 ```
 
-The plugin registers the server with Claude Code and adds its review skill. On its first start and after each new server version, it downloads the server for your platform, macOS or Linux on ARM or Intel. On NixOS, use the Nix package instead.
+The plugin registers the server with Claude Code and adds its review skill. On its first start and after each new server version, it downloads the server for your platform, macOS or Linux on ARM or Intel.
 
 Claude Code does not update plugins from this marketplace on its own. Turn on auto-update for `why-first` under `/plugin` → Marketplaces, or update by hand and restart Claude Code:
 
@@ -50,7 +50,7 @@ Each package has its example configuration in `share/<server>/`.
 
 ## Configuration
 
-Configure each server, and with Nix also register it with your agent, as its install guide describes: [Why MCP](https://github.com/why-first/why-mcp#install), [Agent Feedback MCP](https://github.com/why-first/agent-feedback-mcp#install).
+The Nix package also installs the review skill below `share/<server>/skills` of the profile; copy or link it into your agent's skills folder. Configure each server, and with Nix also register it with your agent, as its install guide describes: [Why MCP](https://github.com/why-first/why-mcp#install), [Agent Feedback MCP](https://github.com/why-first/agent-feedback-mcp#install).
 
 ## Problems
 
