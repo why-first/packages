@@ -16,24 +16,68 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GATEWAY_URL: ${{ secrets.GATEWAY_URL }}
 
-  nix:
-    name: Nix packages
+  changes:
+    name: Release changes
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.diff.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide whether a change can break an installation
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # The update workflow dispatches CI only after it changed a package, so a dispatch always tests.
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo release=true
+          elif git diff --quiet "$BASE" HEAD -- flake.nix flake.lock nix plugins/*/bin .please/rules/checks/nix-packages .please/rules/checks/plugin-launchers .please/rules/checks/release-archives .github/workflows/ci.yml; then
+            echo release=false
+          else
+            echo release=true
+          fi >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Release (${{ matrix.runner }})
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # The three platforms the flake offers.
+        # The three platforms the flake offers; Intel Macs use the same launcher with another archive.
         runner: [macos-26, ubuntu-26.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # mise reads the GitHub releases with the token to stay within the API rate limit.
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Evaluate the flake for every system
-        run: nix flake check --all-systems --no-build
-      - name: Build and test the packages
-        run: nix build .#why-mcp .#agent-feedback-mcp
+      - name: Install project tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: python github:please-behave/cli
+          experimental: true
+          version: 2026.12.6
+      - name: Name the server versions
+        id: versions
+        run: echo "list=$(for file in nix/*.json; do printf '%s-%s ' "$(basename "$file" .json)" "$(jq -r .version "$file")"; done)" >> "$GITHUB_OUTPUT"
+      - name: Build the packages and start the servers at the release point
+        uses: christianpflugradt/repository-catalog/actions/release/governance@7c665b00f1641f6c412f539597a9cc75b78d1935 # updates/actions/release
+        with:
+          context: ${{ matrix.runner }} ${{ steps.versions.outputs.list }}
+          gateway-url: ${{ secrets.GATEWAY_URL }}
 
   plugins:
     name: Claude Code plugins

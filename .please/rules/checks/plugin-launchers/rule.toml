@@ -1,0 +1,11 @@
+kind = "please-behave/rule"
+format = 2
+id = "plugin-launchers"
+version = "1.0"
+name = "Plugin launchers"
+description = "Every plugin launcher downloads, verifies and starts its server on the platform at hand"
+run_at = ["release"]
+
+[check]
+command = "python3 -B @rule/run.py"
+timeout_seconds = 600

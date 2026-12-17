@@ -9,6 +9,9 @@ run_at = ["pre-commit", "commit-msg", "pre-push"]
 [execution]
 fail_fast_terminate_running_instances = false
 
+[execution_points]
+custom = ["release"]
+
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
 path = "rulesets/repository-conventions"

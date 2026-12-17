@@ -1,0 +1,11 @@
+kind = "please-behave/rule"
+format = 2
+id = "release-archives"
+version = "1.0"
+name = "Release archives"
+description = "mise installs every server from its GitHub release and the server starts on the platform at hand"
+run_at = ["release"]
+
+[check]
+command = "python3 -B @rule/run.py"
+timeout_seconds = 600

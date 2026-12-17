@@ -12,4 +12,4 @@
 ## Validation
 
 - Test the scripts and the launcher with `python3 -B .github/scripts/test_update_packages.py` and `python3 -B .github/scripts/test_publish_registry.py`.
-- CI evaluates the flake for every system, builds and tests both packages on each platform and validates the plugins; the `plugin-manifests` Rule validates them at pre-push.
+- The `nix-packages`, `plugin-launchers` and `release-archives` Rules build the packages, start every launcher and install every server from its release with mise at the `release` execution point, which CI runs on each platform of the flake after a commit that changes a package, a launcher or `flake.lock`. The `plugin-manifests` Rule validates the plugins at pre-push and in CI.

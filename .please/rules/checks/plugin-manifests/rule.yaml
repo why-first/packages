@@ -16,7 +16,8 @@ success_criteria:
   - Any validation failure is a FAIL naming the folder and the report.
   - A missing tool or crash is an ERROR.
 out_of_scope:
-  - description: Whether the launcher downloads and starts the server; the tests of the update script cover it.
+  - description: Whether the launcher downloads and starts the server.
+    owner: plugin-launchers
 limitations:
   - Runs at pre-push with the claude on PATH; CI and the update workflow validate with a pinned Claude Code.
 placement: >-

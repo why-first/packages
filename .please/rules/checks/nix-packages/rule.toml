@@ -1,0 +1,11 @@
+kind = "please-behave/rule"
+format = 2
+id = "nix-packages"
+version = "1.0"
+name = "Nix packages"
+description = "The flake evaluates for every system and its packages build and start on the platform at hand"
+run_at = ["release"]
+
+[check]
+command = "python3 -B @rule/run.py"
+timeout_seconds = 900

@@ -1,0 +1,25 @@
+purpose: Prove that the Nix packages build and start their servers on each platform the flake offers.
+problem: >-
+  A commit to main is what users get with the next nix profile upgrade or flake update, so a package that
+  cannot fetch, install or start its archive on one platform breaks that platform for every user.
+value: >-
+  A broken package shows on the platform where it breaks, after each change of the flake and each new
+  server release, instead of in a user's report.
+conditions:
+  - statement: The flake is evaluated for every system without building, then every package of the flake is built for the system at hand.
+    rationale: The build runs the install check of each package, which sends the installed server an MCP initialize request.
+  - statement: The Rule runs at the release execution point, which CI reaches in one job per platform after a change of the packages.
+    rationale: Every commit to main is a release of the flake; the platform matrix lives in the workflow, and a gate there skips commits that change no package.
+  - statement: A missing nix is an ERROR.
+    rationale: A tooling problem is not a verdict about the packages.
+success_criteria:
+  - A flake that evaluates and packages that build are a PASS.
+  - A failing evaluation or build is a FAIL naming the step.
+  - A missing tool or crash is an ERROR.
+out_of_scope:
+  - description: Platforms other than the one the Rule runs on.
+limitations:
+  - The build writes to the Nix store of the machine; the Rule is meant for CI runners.
+  - A change outside the repository, such as a new nixpkgs, shows only with the next change of a package.
+placement: >-
+  Local, because only this repository holds the Nix flake.

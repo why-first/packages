@@ -1,0 +1,31 @@
+purpose: Prove that the launcher of every plugin brings up its server on each platform, as Claude Code starts it.
+problem: >-
+  The launcher picks the archive for the platform, downloads it, checks its checksum and caches the server
+  on first use. A wrong name, checksum or path breaks the plugin, and the MCP bundle that ships the same
+  launcher, on one platform for every user, while the manifest validation cannot see it.
+value: >-
+  A launcher that cannot start its server shows on the platform where it fails, after each change of a
+  plugin and each new server release, without a signed-in Claude Code.
+conditions:
+  - statement: Every plugins/<server>/bin/<server> is started twice with an empty CLAUDE_PLUGIN_DATA and sent an MCP initialize request on standard input.
+    rationale: The first start downloads and verifies the archive, the second must start the cached server without downloading again.
+  - statement: After the first start, the server lies in the data folder below its version.
+    rationale: Claude Code keeps the folder across sessions, and an update relies on the version folder.
+  - statement: The server writes its data to a temporary folder named by the homeVariable of nix/<server>.json.
+    rationale: The run must not touch the data of a real installation.
+  - statement: The Rule runs at the release execution point, which CI reaches in one job per platform after a change of the plugins.
+    rationale: Every commit to main is a release of the marketplace; a gate in the workflow skips commits that change no plugin.
+  - statement: An empty plugins folder or a launcher without nix/<server>.json is an ERROR.
+    rationale: A setup problem is not a verdict about the launchers.
+success_criteria:
+  - Launchers whose server answers both starts are a PASS.
+  - A start without an initialize answer, a second download or a missing cached server is a FAIL naming the launcher.
+  - A crash or timeout is an ERROR.
+out_of_scope:
+  - description: The manifests of the marketplace and the plugins.
+    owner: plugin-manifests
+  - description: Claude Code loading the plugin, which needs a signed-in Claude Code.
+limitations:
+  - The Rule downloads every server from GitHub.
+placement: >-
+  Local, because only this repository holds the plugin launchers.

@@ -1,0 +1,29 @@
+purpose: Prove that the GitHub release of every packaged server version installs with a generic release installer.
+problem: >-
+  The server READMEs recommend installing from the GitHub releases with mise, which guesses the archive
+  for the platform from its name. A changed archive name or layout breaks that way for every user, and
+  neither Homebrew nor Nix would notice, because they name the archive exactly.
+value: >-
+  The documented way through the GitHub releases is tested on each platform for every server version this
+  repository packages, after each new server release.
+conditions:
+  - statement: For every nix/<server>.json, mise installs github:why-first/<server> at its version into temporary mise folders.
+    rationale: The packaged version is the latest release, and temporary folders leave the machine's mise untouched.
+  - statement: The installation holds the review skill, and the installed server answers an MCP initialize request.
+    rationale: The archive contract promises the executable and the skill.
+  - statement: The server writes its data to a temporary folder named by the homeVariable of nix/<server>.json.
+    rationale: The run must not touch the data of a real installation.
+  - statement: The Rule runs at the release execution point, which CI reaches in one job per platform after a new server version.
+    rationale: Only a new release can change what mise finds; a gate in the workflow skips other commits.
+  - statement: A missing mise or an empty nix folder is an ERROR.
+    rationale: A tooling problem is not a verdict about the releases.
+success_criteria:
+  - Servers that install, hold their skill and answer are a PASS.
+  - A failing installation, a missing skill or a missing answer is a FAIL naming the server.
+  - A missing tool, crash or timeout is an ERROR.
+out_of_scope:
+  - description: Other release installers such as ubi or eget, which the READMEs name as untested.
+limitations:
+  - The Rule downloads every server from GitHub and depends on how the pinned mise reads release names.
+placement: >-
+  Local, because this repository tracks the latest release of every server.
