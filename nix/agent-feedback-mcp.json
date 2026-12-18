@@ -1,11 +1,11 @@
 {
-  "version": "0.8.0",
+  "version": "0.10.0",
   "description": "MCP server collecting friction reports from coding agents",
   "exampleConfig": "feedback.example.yaml",
   "homeVariable": "AGENT_FEEDBACK_MCP_HOME",
   "hashes": {
-    "aarch64-apple-darwin": "sha256-HqvUK539K51M/JbTi/7Yu7UtooetcZsAewawxlRJ50s=",
-    "aarch64-unknown-linux-musl": "sha256-vLe/71OUi7Tlp0qp4wiNMXXTU1ABBRa8MKjR2Gc6jpQ=",
-    "x86_64-unknown-linux-musl": "sha256-DGoiTnwndTTtcMsR5zYa5SVeoj+sZamdEILQLUW0jtc="
+    "aarch64-apple-darwin": "sha256-+TcG8CJbeTUElzbImRA5mgfASuw/RSEwVVjvBz7Ucmo=",
+    "aarch64-unknown-linux-musl": "sha256-aPyLJnp0cb2IGiMXZTCbHnO/cLDHsfnO33T++h7/b/Q=",
+    "x86_64-unknown-linux-musl": "sha256-Sme3Xy/alnVNkOaMaTyYjoMu7OKCjXxOc6/T3ChpHh0="
   }
 }
