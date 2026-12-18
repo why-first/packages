@@ -43,6 +43,19 @@ class FakeGitHub:
     def __init__(self, tags: dict[str, str]) -> None:
         self.tags = tags
         self.skill = "# {skill} at {tag}\n"
+        self.nested_skill = False
+
+    def skill_responses(self, server: subject.Server, tag: str, skill: str) -> dict[str, bytes]:
+        api = f"https://api.github.com/repos/why-first/{server.name}/contents/skills/{skill}"
+        raw = f"https://raw.githubusercontent.com/why-first/{server.name}/{tag}/skills/{skill}"
+        entries = [{"name": "SKILL.md", "type": "file"}]
+        responses = {f"{raw}/SKILL.md": self.skill.format(skill=skill, tag=tag).encode()}
+        if self.nested_skill:
+            entries.append({"name": "scripts", "type": "dir"})
+            responses[f"{api}/scripts?ref={tag}"] = json.dumps([{"name": "example.sh", "type": "file"}]).encode()
+            responses[f"{raw}/scripts/example.sh"] = b"#!/bin/sh\n"
+        responses[f"{api}?ref={tag}"] = json.dumps(entries).encode()
+        return responses
 
     def __call__(self, url: str) -> bytes:
         for server in subject.SERVERS:
@@ -55,10 +68,9 @@ class FakeGitHub:
             if url == f"https://github.com/why-first/{server.name}/releases/download/{tag}/SHA256SUMS":
                 return sums(server.name, tag).encode()
             for skill in server.skills:
-                if url == f"{api}/contents/skills/{skill}?ref={tag}":
-                    return json.dumps([{"name": "SKILL.md", "type": "file"}]).encode()
-                if url == f"https://raw.githubusercontent.com/why-first/{server.name}/{tag}/skills/{skill}/SKILL.md":
-                    return self.skill.format(skill=skill, tag=tag).encode()
+                responses = self.skill_responses(server, tag, skill)
+                if url in responses:
+                    return responses[url]
         raise OSError(f"HTTP 404: {url}")
 
 
@@ -151,6 +163,20 @@ def tags() -> dict[str, str]:
 
 
 class UpdateTest(unittest.TestCase):
+    def test_copies_nested_skill_files_and_removes_them_when_the_release_drops_them(self) -> None:
+        github = FakeGitHub(tags())
+        github.nested_skill = True
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _changes, errors = subject.update(root, github)
+            self.assertEqual(errors, [])
+            scripts = root / "plugins/agent-feedback-mcp/skills/agent-feedback-review/scripts"
+            self.assertEqual((scripts / "example.sh").read_bytes(), b"#!/bin/sh\n")
+            github.nested_skill = False
+            _changes, errors = subject.update(root, github)
+            self.assertEqual(errors, [])
+            self.assertFalse(scripts.exists())
+
     def test_writes_files_then_reports_only_changes(self) -> None:
         github = FakeGitHub(tags())
         with tempfile.TemporaryDirectory() as directory:

@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sys
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -247,16 +248,21 @@ def latest_tag(server: Server, fetch: Fetch) -> str:
 
 
 def skill_files(server: Server, tag: str, skill: str, fetch: Fetch) -> dict[str, bytes]:
+    path = urllib.parse.quote(skill)
     listing = cast(
         "list[dict[str, object]]",
-        json.loads(fetch(f"https://api.github.com/repos/{OWNER}/{server.name}/contents/skills/{skill}?ref={tag}")),
+        json.loads(fetch(f"https://api.github.com/repos/{OWNER}/{server.name}/contents/skills/{path}?ref={tag}")),
     )
     files: dict[str, bytes] = {}
     for entry in listing:
-        if entry.get("type") != "file":
-            raise ValueError(f"{server.name} {tag}: skills/{skill} holds a folder, which the copy does not support")
-        name = str(entry["name"])
-        files[f"{skill}/{name}"] = fetch(f"https://raw.githubusercontent.com/{OWNER}/{server.name}/{tag}/skills/{skill}/{name}")
+        child = f"{skill}/{entry['name']}"
+        entry_type = entry.get("type")
+        if entry_type == "dir":
+            files.update(skill_files(server, tag, child, fetch))
+        elif entry_type == "file":
+            files[child] = fetch(f"https://raw.githubusercontent.com/{OWNER}/{server.name}/{tag}/skills/{urllib.parse.quote(child)}")
+        else:
+            raise ValueError(f"{server.name} {tag}: skills/{child} has unsupported type {entry_type!r}")
     return files
 
 
