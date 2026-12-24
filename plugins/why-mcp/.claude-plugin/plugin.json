@@ -1,7 +1,7 @@
 {
   "name": "why-mcp",
   "displayName": "Why MCP",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "MCP server exposing repository requirements and decisions to coding agents",
   "author": {
     "name": "Why First",
