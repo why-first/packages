@@ -11,7 +11,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: christianpflugradt/repository-catalog/.github/workflows/ci-check.yml@2e9e6dfd6dfc815d3c49064831a42ee8bdbf9a1c # updates/workflows/ci
+    uses: christianpflugradt/repository-catalog/.github/workflows/ci-check.yml@c7998a3ecede205638fb9c160eeb904890fb5615 # updates/workflows/ci
     secrets:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GATEWAY_URL: ${{ secrets.GATEWAY_URL }}
@@ -74,7 +74,7 @@ jobs:
         id: versions
         run: echo "list=$(for file in nix/*.json; do printf '%s-%s ' "$(basename "$file" .json)" "$(jq -r .version "$file")"; done)" >> "$GITHUB_OUTPUT"
       - name: Build the packages and start the servers at the release point
-        uses: christianpflugradt/repository-catalog/actions/release/governance@7c665b00f1641f6c412f539597a9cc75b78d1935 # updates/actions/release
+        uses: christianpflugradt/repository-catalog/actions/release/governance@81021700352cb6f2b1a9cf8216a5da1c1ce22a82 # updates/actions/release
         with:
           context: ${{ matrix.runner }} ${{ steps.versions.outputs.list }}
           gateway-url: ${{ secrets.GATEWAY_URL }}
