@@ -69,7 +69,7 @@ jobs:
         with:
           install_args: python github:please-behave/cli
           experimental: true
-          version: 2026.12.14
+          version: 2026.12.15
       - name: Name the server versions
         id: versions
         run: echo "list=$(for file in nix/*.json; do printf '%s-%s ' "$(basename "$file" .json)" "$(jq -r .version "$file")"; done)" >> "$GITHUB_OUTPUT"
