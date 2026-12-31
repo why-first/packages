@@ -74,7 +74,7 @@ jobs:
         id: versions
         run: echo "list=$(for file in nix/*.json; do printf '%s-%s ' "$(basename "$file" .json)" "$(jq -r .version "$file")"; done)" >> "$GITHUB_OUTPUT"
       - name: Build the packages and start the servers at the release point
-        uses: christianpflugradt/repository-catalog/actions/release/governance@086b1f57dd8613f2db1d1ee9eecb2cfb5d55a9df # updates/actions/release
+        uses: christianpflugradt/repository-catalog/actions/release/governance@3e57f05d33fd630e3814f156b1ba0e010f69e771 # updates/actions/release
         with:
           context: ${{ matrix.runner }} ${{ steps.versions.outputs.list }}
           gateway-url: ${{ secrets.GATEWAY_URL }}
